@@ -24,6 +24,19 @@ final class CieloApiException extends RuntimeException
     }
 
     /**
+     * A Cielo respondeu que não aceitou a requisição, então nada foi processado.
+     */
+    public function wasRefusedByApi(): bool
+    {
+        return $this->getCode() >= 400 && $this->getCode() < 500;
+    }
+
+    public function isNotFound(): bool
+    {
+        return $this->getCode() === 404;
+    }
+
+    /**
      * @return array<int, array<string, mixed>>
      */
     public function getErrors(): array

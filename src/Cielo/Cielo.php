@@ -17,6 +17,10 @@ use CieloSdk\Notification\NotificationParser;
 use CieloSdk\Query\MerchantOrderQueryResponse;
 use CieloSdk\Query\QueryClient;
 use CieloSdk\Query\SaleResponse;
+use CieloSdk\StoredCard\StoredCard;
+use CieloSdk\StoredCard\StoredCardCharge;
+use CieloSdk\StoredCard\StoredCardChargeRequest;
+use CieloSdk\StoredCard\StoredCardClient;
 use CieloSdk\Void\VoidResponse;
 use DomainException;
 use GuzzleHttp\Client;
@@ -131,6 +135,21 @@ final class Cielo
         return $this->cardTokenClient()->create($card, $customerName);
     }
 
+    public function storeCard(CreditCard $card, string $customerName): StoredCard
+    {
+        return $this->storedCardClient()->storeCard($card, $customerName);
+    }
+
+    public function chargeStoredCard(StoredCardChargeRequest $request): StoredCardCharge
+    {
+        return $this->storedCardClient()->chargeStoredCard($request);
+    }
+
+    public function findChargeByReference(string $reference): ?StoredCardCharge
+    {
+        return $this->storedCardClient()->findChargeByReference($reference);
+    }
+
     /**
      * @param array<string, mixed> $payload
      * @return array{
@@ -182,5 +201,10 @@ final class Cielo
     private function cardTokenClient(): CardTokenClient
     {
         return new CardTokenClient($this->store, $this->httpClient);
+    }
+
+    private function storedCardClient(): StoredCardClient
+    {
+        return new StoredCardClient($this->cardTokenClient(), $this->creditCardClient(), $this->queryClient());
     }
 }
