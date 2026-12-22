@@ -23,7 +23,14 @@ final class StoredCardClient
     ) {
     }
 
-    public function storeCard(CreditCard $card, string $customerName): StoredCard
+    /**
+     * Sem resposta da Cielo, o token pode ter sido criado sem chegar aqui. Pode guardar de novo: nada é cobrado e
+     * o token perdido fica sem uso no cofre.
+     *
+     * @throws CieloApiException
+     * @throws DomainException cartão sem número ou resposta sem o token
+     */
+    public function storeCard(#[\SensitiveParameter] CreditCard $card, string $customerName): StoredCard
     {
         $token = $this->cardTokenClient->create($card, $customerName)->cardToken;
         if ($token === '') {
@@ -33,7 +40,7 @@ final class StoredCardClient
         return new StoredCard(
             cardToken: $token,
             brand: $card->brand,
-            lastFourDigits: substr((string) $card->number, -4),
+            lastFourDigits: substr((string) preg_replace('/\D/', '', (string) $card->number), -4),
             holderName: $card->holder,
             expirationDate: $card->expirationDate
         );
@@ -43,12 +50,12 @@ final class StoredCardClient
      * @throws CieloApiException a Cielo não aceitou a requisição e nada foi cobrado
      * @throws UnknownChargeResultException não dá para saber se cobrou; consulte com findChargeByReference
      */
-    public function chargeStoredCard(StoredCardChargeRequest $request): StoredCardCharge
+    public function chargeStoredCard(#[\SensitiveParameter] StoredCardChargeRequest $request): StoredCardCharge
     {
         try {
             $response = $this->creditCardClient->createStoredCardPayment($request);
         } catch (CieloApiException $e) {
-            throw $e->wasRefusedByApi()
+            throw $e->wasRefusedByApi() && !$e->hasDuplicatedReference()
                 ? $e
                 : new UnknownChargeResultException($request->reference, $e->getMessage());
         }
@@ -57,7 +64,8 @@ final class StoredCardClient
     }
 
     /**
-     * Devolve null só quando a Cielo confirma que não há cobrança com a referência.
+     * Devolve null só quando a Cielo confirma que não há cobrança com a referência. Logo depois de um timeout, null
+     * ainda não prova que não cobrou: a venda pode estar sendo criada. Espere e consulte de novo.
      *
      * @throws UnknownChargeResultException a consulta não foi conclusiva
      */
@@ -74,6 +82,9 @@ final class StoredCardClient
             $sale = $this->queryClient->getByPaymentId($payments[0]->paymentId);
         } catch (CieloApiException $e) {
             throw new UnknownChargeResultException($reference, $e->getMessage());
+        }
+        if ($sale->merchantOrderId !== $reference) {
+            throw new UnknownChargeResultException($reference, 'a Cielo devolveu cobrança de outra referência');
         }
 
         return $this->toCharge($reference, $sale->payment);

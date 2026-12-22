@@ -11,6 +11,7 @@ final class StoredCardChargeRequest
 {
     private const VALID_REFERENCE = '/^[A-Za-z0-9]{1,20}\z/';
     private const MASTERCARD = 'master';
+    private const UNKNOWN_MASTERCARD_NAME = 'mastercard';
     private const INITIATED_BY_CUSTOMER = 'C1';
     private const INITIATED_BY_STORE = 'M1';
 
@@ -32,15 +33,27 @@ final class StoredCardChargeRequest
         public readonly ?string $softDescriptor = null,
         public readonly ?StoredCardRecurrence $recurrence = null
     ) {
-        if (preg_match(self::VALID_REFERENCE, $this->reference) !== 1) {
-            throw new DomainException('A referência da cobrança aceita de 1 a 20 letras e números');
+        $problem = $this->problem();
+        if ($problem !== null) {
+            throw new DomainException($problem);
         }
-        if ($this->amount <= 0) {
-            throw new DomainException('O valor da cobrança precisa ser maior que zero');
-        }
-        if ($this->recurrence !== null && $this->installments > 1) {
-            throw new DomainException('A cobrança recorrente não pode ser parcelada');
-        }
+    }
+
+    private function problem(): ?string
+    {
+        return match (true) {
+            preg_match(self::VALID_REFERENCE, $this->reference) !== 1
+                => 'A referência da cobrança aceita de 1 a 20 letras e números',
+            $this->amount <= 0 => 'O valor da cobrança precisa ser maior que zero',
+            $this->installments < 1 => 'A cobrança precisa de pelo menos uma parcela',
+            trim($this->cardToken) === '' => 'A cobrança precisa do token do cartão',
+            trim($this->brand) === '' => 'A cobrança precisa da bandeira do cartão',
+            strtolower($this->brand) === self::UNKNOWN_MASTERCARD_NAME => 'Na Cielo, a bandeira se chama Master',
+            $this->recurrence !== null && $this->installments > 1 => 'A cobrança recorrente não pode ser parcelada',
+            $this->recurrence?->isFirst() === false && $this->securityCode !== null
+                => 'A cobrança automática não leva CVV: a pessoa não está presente para digitar',
+            default => null,
+        };
     }
 
     /**

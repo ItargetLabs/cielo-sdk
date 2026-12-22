@@ -12,7 +12,7 @@ use DomainException;
 
 final class CreditCardClient extends CieloBaseClient
 {
-    public function createPayment(CreditCardRequest $request): CreditCardResponse
+    public function createPayment(#[\SensitiveParameter] CreditCardRequest $request): CreditCardResponse
     {
         $body = $this->requestTransactional('POST', '/1/sales', [
             'json' => $request->toArray(),
@@ -21,8 +21,10 @@ final class CreditCardClient extends CieloBaseClient
         return CreditCardResponse::fromApi($body);
     }
 
-    public function createStoredCardPayment(StoredCardChargeRequest $request): CreditCardResponse
-    {
+    public function createStoredCardPayment(
+        #[\SensitiveParameter]
+        StoredCardChargeRequest $request
+    ): CreditCardResponse {
         $body = $this->requestTransactional('POST', '/1/sales', [
             'json' => $request->toArray(),
         ]);

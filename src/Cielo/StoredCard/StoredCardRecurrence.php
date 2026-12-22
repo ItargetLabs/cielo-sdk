@@ -39,6 +39,9 @@ final class StoredCardRecurrence
         if ($issuerTransactionId === '') {
             throw new DomainException('A cobrança recorrente precisa do identificador da primeira compra');
         }
+        if ($originalAmount <= 0) {
+            throw new DomainException('O valor da primeira compra precisa ser maior que zero');
+        }
 
         return new self($issuerTransactionId, $originalAmount, $transactionLinkId);
     }

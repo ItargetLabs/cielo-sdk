@@ -41,6 +41,13 @@ final class StoredCardClientTest extends SdkTestCase
         $this->assertStringNotContainsString('"123"', serialize($storedCard));
     }
 
+    public function testLastFourDigitsIgnoreWhatIsNotADigit(): void
+    {
+        $sdk = $this->sdk(new MockHandler([$this->json(['CardToken' => self::CARD_TOKEN], 201)]));
+
+        $this->assertSame('1111', $sdk->storeCard($this->card('4111 1111 1111 1111 '), 'Comprador')->lastFourDigits);
+    }
+
     public function testStoreCardFailsWhenCieloDoesNotReturnTheToken(): void
     {
         $sdk = $this->sdk(new MockHandler([$this->json([], 201)]));
@@ -188,11 +195,24 @@ final class StoredCardClientTest extends SdkTestCase
         $this->chargeRequest(installments: 2, recurrence: $recurrence);
     }
 
-    public function testNextRecurringChargeNeedsTheIdentifierOfTheFirstOne(): void
+    /**
+     * @return array<string, array{string, int}>
+     */
+    public static function invalidFirstPurchases(): array
+    {
+        return [
+            'sem identificador' => ['', 14900],
+            'valor zero' => ['580027442382078', 0],
+            'valor negativo' => ['580027442382078', -14900],
+        ];
+    }
+
+    #[DataProvider('invalidFirstPurchases')]
+    public function testNextRecurringChargeNeedsTheDataOfTheFirstOne(string $identifier, int $amount): void
     {
         $this->expectException(DomainException::class);
 
-        StoredCardRecurrence::next('', 14900);
+        StoredCardRecurrence::next($identifier, $amount);
     }
 
     /**
@@ -222,17 +242,55 @@ final class StoredCardClientTest extends SdkTestCase
         );
     }
 
-    public function testRefusesChargeWithoutAmount(): void
+    /**
+     * @return array<string, array{array<string, mixed>}>
+     */
+    public static function invalidCharges(): array
+    {
+        return [
+            'sem valor' => [['amount' => 0]],
+            'sem parcela' => [['installments' => 0]],
+            'sem token' => [['cardToken' => ' ']],
+            'sem bandeira' => [['brand' => '']],
+            'nome de bandeira que a Cielo não conhece' => [['brand' => 'MasterCard']],
+            'CVV na cobrança automática' => [[
+                'securityCode' => '123',
+                'recurrence' => StoredCardRecurrence::next('580027442382078', 14900),
+            ]],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $changes
+     */
+    #[DataProvider('invalidCharges')]
+    public function testRefusesInvalidChargeBeforeCallingCielo(array $changes): void
     {
         $this->expectException(DomainException::class);
 
-        new StoredCardChargeRequest(
+        new StoredCardChargeRequest(...[
+            'reference' => self::REFERENCE,
+            'amount' => 15700,
+            'customer' => new Customer('Comprador Teste'),
+            'cardToken' => self::CARD_TOKEN,
+            'brand' => 'Visa',
+            ...$changes,
+        ]);
+    }
+
+    public function testFirstRecurringPurchaseAcceptsTheSecurityCode(): void
+    {
+        $request = new StoredCardChargeRequest(
             reference: self::REFERENCE,
-            amount: 0,
+            amount: 15700,
             customer: new Customer('Comprador Teste'),
             cardToken: self::CARD_TOKEN,
-            brand: 'Visa'
+            brand: 'Visa',
+            securityCode: '123',
+            recurrence: StoredCardRecurrence::first()
         );
+
+        $this->assertSame('123', $request->toArray()['Payment']['CreditCard']['SecurityCode']);
     }
 
     public function testApprovedChargeBringsDataForSettlementAndNextCharges(): void
@@ -336,6 +394,26 @@ final class StoredCardClientTest extends SdkTestCase
         }
     }
 
+    /**
+     * @return array<string, array{int|string}>
+     */
+    public static function duplicatedReferenceCodes(): array
+    {
+        return ['número' => [302], 'texto' => ['302']];
+    }
+
+    #[DataProvider('duplicatedReferenceCodes')]
+    public function testDuplicatedReferenceIsUnknownBecauseThereMayBeACharge(int|string $code): void
+    {
+        $sdk = $this->sdk(new MockHandler([
+            $this->json([['Code' => $code, 'Message' => 'Sent MerchantOrderId is duplicated']], 400),
+        ]));
+
+        $this->expectException(UnknownChargeResultException::class);
+
+        $sdk->chargeStoredCard($this->chargeRequest());
+    }
+
     public function testFindsChargeByOurReference(): void
     {
         $sdk = $this->sdk(new MockHandler([$this->paymentList(self::PAYMENT_ID), $this->sale(2)]));
@@ -386,6 +464,10 @@ final class StoredCardClientTest extends SdkTestCase
             'timeout no detalhe' => [[$found, $timeout]],
             'detalhe não encontrado' => [[$found, new Response(404, [], '')]],
             'detalhe vazio' => [[$found, new Response(200, [], '')]],
+            'detalhe de outra referência' => [[
+                $found,
+                new Response(200, [], '{"MerchantOrderId":"999","Payment":{"PaymentId":"id-1","Status":2}}'),
+            ]],
         ];
     }
 
@@ -436,13 +518,13 @@ final class StoredCardClientTest extends SdkTestCase
         ], 201);
     }
 
-    private function card(): CreditCard
+    private function card(string $number = '4111 1111 1111 1111'): CreditCard
     {
         return new CreditCard(
             holder: 'Cliente Teste',
             expirationDate: '12/2030',
             brand: 'Visa',
-            number: '4111 1111 1111 1111',
+            number: $number,
             securityCode: '123'
         );
     }

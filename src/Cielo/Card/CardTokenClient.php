@@ -10,7 +10,7 @@ use DomainException;
 
 final class CardTokenClient extends CieloBaseClient
 {
-    public function create(CreditCard $card, ?string $customerName = null): CardTokenResponse
+    public function create(#[\SensitiveParameter] CreditCard $card, ?string $customerName = null): CardTokenResponse
     {
         if ($card->number === null || $card->number === '') {
             throw new DomainException('card number is required to create a card token');

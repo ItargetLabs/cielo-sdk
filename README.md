@@ -186,6 +186,9 @@ try {
     // 3. Sem resposta: consultar, nunca cobrar de novo
     $charge = $cielo->findChargeByReference($e->reference);
 }
+if ($charge?->issuerTransactionId === null) {
+    return; // cobrança não encontrada ou sem o identificador: não há como ligar as próximas
+}
 
 // 4. Cobrança automática, ligada à primeira compra pelos identificadores que ela devolveu
 $next = $cielo->chargeStoredCard(new StoredCardChargeRequest(
@@ -206,18 +209,20 @@ $next = $cielo->chargeStoredCard(new StoredCardChargeRequest(
 |---|---|
 | Aprovada, recusada, pendente ou cancelada | Devolve `StoredCardCharge` com o `status` |
 | A Cielo não aceitou a requisição (400, 401, 403, 404 ou 405) | Lança `CieloApiException`; nada foi cobrado |
-| Timeout, qualquer outro erro ou resposta incompleta | Lança `UnknownChargeResultException`; consulte pela referência |
+| Timeout, referência já usada (302), qualquer outro erro ou resposta incompleta | Lança `UnknownChargeResultException`; consulte pela referência |
 
 Observações:
-- **A Cielo aceita duas cobranças com a mesma referência.** A trava contra cobrança dupla é de quem chama.
+- **No sandbox, a Cielo aceitou duas cobranças com a mesma referência.** A [tabela de erros](https://docs.cielo.com.br/ecommerce-cielo/docs/api-codes) tem o código 302, de referência repetida, mas não conte com ele: a trava contra cobrança dupla é de quem chama.
 - Só `REJECTED` ou `CANCELLED` liberam nova tentativa, com outra referência. `PENDING` não é recusa: consulte de novo. Uma venda não finalizada (status 0) ainda pode ser aprovada em alguns minutos, a menos que a loja tenha a [Garantia de Cancelamento](https://docs.cielo.com.br/ecommerce-cielo/docs/garantia-de-cancelamento).
 - `findChargeByReference` devolve `null` só quando a Cielo confirma que não há cobrança. Logo depois de um timeout, espere e consulte de novo antes de concluir que não cobrou. A consulta alcança três meses.
 - A Cielo não documenta como remover um `CardToken` do cofre, por isso o SDK não tem esse método.
 - `issuerTransactionId` pode vir nulo. Marque a primeira compra com `StoredCardRecurrence::first()`: no sandbox, a compra avulsa não devolveu o identificador, e sem ele não há como ligar as cobranças seguintes.
 - Cobrança recorrente é sempre em uma parcela, inclusive a primeira.
 - Na Mastercard, guarde também o `transactionLinkId` da primeira compra: o envio passa a ser obrigatório em 01/04/2027.
-- A bandeira Mastercard se chama `Master` na Cielo; `mastercard` é recusado.
-- `CardOnFile.Reason` é obrigatório na API, embora a página de cartão tokenizado não o cite.
+- A bandeira Mastercard se chama `Master` na Cielo; `mastercard` é recusado antes do envio.
+- `CardOnFile.Reason` é [obrigatório quando `Usage` é `Used`](https://docs.cielo.com.br/gateway/docs/card-on-file). Sem ele, o sandbox devolve o erro 281.
+- `CardOnFile.Usage` vai sempre como `Used`, como pede a página de [recorrência própria](https://docs.cielo.com.br/ecommerce-cielo/reference/criar-recorr%C3%AAncia-pr%C3%B3pria) para venda com `CardToken`. A página de Card on File fala em `First` no primeiro uso; falta a Cielo confirmar.
+- Se `storeCard` ficar sem resposta, pode chamar de novo: nada é cobrado.
 
 ### Post de Notificação
 

@@ -33,8 +33,10 @@ final class Cielo
     ) {
     }
 
-    public function createCreditCardPayment(CreditCardRequest $request): CreditCardResponse
-    {
+    public function createCreditCardPayment(
+        #[\SensitiveParameter]
+        CreditCardRequest $request
+    ): CreditCardResponse {
         return $this->creditCardClient()->createPayment($request);
     }
 
@@ -125,22 +127,28 @@ final class Cielo
         return $this->getSale($paymentId)->getStatus();
     }
 
-    public function zeroAuth(CreditCard $card, string $cardType = 'CreditCard'): ZeroAuthResponse
-    {
+    public function zeroAuth(
+        #[\SensitiveParameter]
+        CreditCard $card,
+        string $cardType = 'CreditCard'
+    ): ZeroAuthResponse {
         return $this->zeroAuthClient()->validate($card, $cardType);
     }
 
-    public function createCardToken(CreditCard $card, ?string $customerName = null): CardTokenResponse
-    {
+    public function createCardToken(
+        #[\SensitiveParameter]
+        CreditCard $card,
+        ?string $customerName = null
+    ): CardTokenResponse {
         return $this->cardTokenClient()->create($card, $customerName);
     }
 
-    public function storeCard(CreditCard $card, string $customerName): StoredCard
+    public function storeCard(#[\SensitiveParameter] CreditCard $card, string $customerName): StoredCard
     {
         return $this->storedCardClient()->storeCard($card, $customerName);
     }
 
-    public function chargeStoredCard(StoredCardChargeRequest $request): StoredCardCharge
+    public function chargeStoredCard(#[\SensitiveParameter] StoredCardChargeRequest $request): StoredCardCharge
     {
         return $this->storedCardClient()->chargeStoredCard($request);
     }
