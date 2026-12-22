@@ -205,12 +205,12 @@ $next = $cielo->chargeStoredCard(new StoredCardChargeRequest(
 | Situação | O que o SDK faz |
 |---|---|
 | Aprovada, recusada, pendente ou cancelada | Devolve `StoredCardCharge` com o `status` |
-| A Cielo não aceitou a requisição (4xx) | Lança `CieloApiException`; nada foi cobrado |
-| Timeout, erro 5xx ou resposta incompleta | Lança `UnknownChargeResultException`; consulte pela referência |
+| A Cielo não aceitou a requisição (400, 401, 403, 404 ou 405) | Lança `CieloApiException`; nada foi cobrado |
+| Timeout, qualquer outro erro ou resposta incompleta | Lança `UnknownChargeResultException`; consulte pela referência |
 
 Observações:
 - **A Cielo aceita duas cobranças com a mesma referência.** A trava contra cobrança dupla é de quem chama.
-- `PENDING` não é recusa. Uma venda não finalizada (status 0) ainda pode ser aprovada em alguns minutos, a menos que a loja tenha a [Garantia de Cancelamento](https://docs.cielo.com.br/ecommerce-cielo/docs/garantia-de-cancelamento).
+- Só `REJECTED` ou `CANCELLED` liberam nova tentativa, com outra referência. `PENDING` não é recusa: consulte de novo. Uma venda não finalizada (status 0) ainda pode ser aprovada em alguns minutos, a menos que a loja tenha a [Garantia de Cancelamento](https://docs.cielo.com.br/ecommerce-cielo/docs/garantia-de-cancelamento).
 - `findChargeByReference` devolve `null` só quando a Cielo confirma que não há cobrança. Logo depois de um timeout, espere e consulte de novo antes de concluir que não cobrou. A consulta alcança três meses.
 - A Cielo não documenta como remover um `CardToken` do cofre, por isso o SDK não tem esse método.
 - `issuerTransactionId` pode vir nulo. Marque a primeira compra com `StoredCardRecurrence::first()`: no sandbox, a compra avulsa não devolveu o identificador, e sem ele não há como ligar as cobranças seguintes.

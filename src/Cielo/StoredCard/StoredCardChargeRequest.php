@@ -9,7 +9,7 @@ use DomainException;
 
 final class StoredCardChargeRequest
 {
-    private const VALID_REFERENCE = '/^[A-Za-z0-9]{1,20}$/';
+    private const VALID_REFERENCE = '/^[A-Za-z0-9]{1,20}\z/';
     private const MASTERCARD = 'master';
     private const INITIATED_BY_CUSTOMER = 'C1';
     private const INITIATED_BY_STORE = 'M1';

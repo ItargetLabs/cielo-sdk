@@ -8,8 +8,14 @@ use CieloSdk\CreditCard\CreditCardResponse;
 
 final class StoredCardCharge
 {
+    /**
+     * @param string $reference nosso número da venda; confira com o que foi pedido, assim como o valor
+     * @param int $amount valor em centavos
+     */
     private function __construct(
         public readonly string $paymentId,
+        public readonly string $reference,
+        public readonly int $amount,
         public readonly string $tid,
         public readonly StoredCardChargeStatus $status,
         public readonly ?string $nsu,
@@ -27,6 +33,8 @@ final class StoredCardCharge
 
         return new self(
             paymentId: $response->paymentId,
+            reference: $response->merchantOrderId,
+            amount: $response->amount,
             tid: $response->tid,
             status: StoredCardChargeStatus::fromCielo($response->status),
             nsu: $response->proofOfSale,

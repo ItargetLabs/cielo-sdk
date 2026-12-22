@@ -9,6 +9,9 @@ use Throwable;
 
 final class CieloApiException extends RuntimeException
 {
+    /** Códigos que a Cielo documenta como requisição não processada. Fora da lista, o resultado é desconhecido. */
+    private const REFUSED = [400, 401, 403, 404, 405];
+
     /**
      * @param array<int, array<string, mixed>> $errors
      * @param array<string, mixed>|list<mixed>|null $body
@@ -28,7 +31,7 @@ final class CieloApiException extends RuntimeException
      */
     public function wasRefusedByApi(): bool
     {
-        return $this->getCode() >= 400 && $this->getCode() < 500;
+        return in_array($this->getCode(), self::REFUSED, true);
     }
 
     public function isNotFound(): bool

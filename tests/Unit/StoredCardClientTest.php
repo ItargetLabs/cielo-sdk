@@ -203,6 +203,7 @@ final class StoredCardClientTest extends SdkTestCase
         return [
             'vazia' => [''],
             'com hífen' => ['123-456'],
+            'com quebra de linha no fim' => ["123\n"],
             'maior que 20 caracteres' => ['123456789012345678901'],
         ];
     }
@@ -245,6 +246,8 @@ final class StoredCardClientTest extends SdkTestCase
 
         $this->assertSame(StoredCardChargeStatus::APPROVED, $charge->status);
         $this->assertSame(self::PAYMENT_ID, $charge->paymentId);
+        $this->assertSame(self::REFERENCE, $charge->reference);
+        $this->assertSame(15700, $charge->amount);
         $this->assertSame('1222045247138', $charge->tid);
         $this->assertSame('463285', $charge->nsu);
         $this->assertSame('590735', $charge->authorizationCode);
@@ -298,6 +301,9 @@ final class StoredCardClientTest extends SdkTestCase
             'erro 500' => [new Response(500, [], 'Internal Server Error')],
             'erro 502' => [new Response(502, [], '<html>Bad Gateway</html>')],
             'corpo vazio' => [new Response(201, [], '')],
+            'erro 408' => [new Response(408, [], '')],
+            'erro 409' => [new Response(409, [], '')],
+            'erro 429' => [new Response(429, [], '')],
         ];
     }
 
