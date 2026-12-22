@@ -343,6 +343,8 @@ final class StoredCardClientTest extends SdkTestCase
         $charge = $sdk->findChargeByReference(self::REFERENCE);
 
         $this->assertSame(StoredCardChargeStatus::APPROVED, $charge?->status);
+        $this->assertSame(self::REFERENCE, $charge?->reference);
+        $this->assertSame(15700, $charge?->amount);
         $this->assertStringContainsString('merchantOrderId=' . self::REFERENCE, $this->requestUriAt(0));
         $this->assertStringEndsWith('/1/sales/' . self::PAYMENT_ID, $this->requestUriAt(1));
     }
@@ -380,6 +382,7 @@ final class StoredCardClientTest extends SdkTestCase
             'credencial recusada' => [[new Response(401, [], '')]],
             'resposta sem a lista' => [[new Response(200, [], '')]],
             'duas cobranças' => [[$twice]],
+            'cobrança sem id' => [[new Response(200, [], '{"ReasonCode":0,"Payments":[{}]}')]],
             'timeout no detalhe' => [[$found, $timeout]],
             'detalhe não encontrado' => [[$found, new Response(404, [], '')]],
             'detalhe vazio' => [[$found, new Response(200, [], '')]],

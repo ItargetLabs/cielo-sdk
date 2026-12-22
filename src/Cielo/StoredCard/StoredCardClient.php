@@ -92,8 +92,12 @@ final class StoredCardClient
             }
             throw new UnknownChargeResultException($reference, $e->getMessage());
         }
-        if (!isset($result->gatewayResponse['Payments'])) {
+        $received = $result->gatewayResponse['Payments'] ?? null;
+        if (!is_array($received)) {
             throw new UnknownChargeResultException($reference, 'a Cielo não devolveu a lista de cobranças');
+        }
+        if (count($received) !== count($result->payments)) {
+            throw new UnknownChargeResultException($reference, 'a Cielo devolveu cobrança sem identificador');
         }
 
         return $result->payments;
