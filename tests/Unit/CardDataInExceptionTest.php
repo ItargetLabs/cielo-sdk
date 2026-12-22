@@ -11,6 +11,7 @@ use CieloSdk\Customer;
 use CieloSdk\Exception\CieloApiException;
 use CieloSdk\StoredCard\StoredCardChargeRequest;
 use Closure;
+use DomainException;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\TransferException;
 use GuzzleHttp\Handler\MockHandler;
@@ -95,6 +96,29 @@ final class CardDataInExceptionTest extends SdkTestCase
         $this->assertStringNotContainsString(self::CARD_NUMBER, $text);
         $this->assertStringNotContainsString(self::SECURITY_CODE, $text);
         $this->assertStringNotContainsString(self::MERCHANT_KEY, $text);
+    }
+
+    #[RequiresPhp('>= 8.2')]
+    public function testRefusedChargeDoesNotShowTheSecurityCode(): void
+    {
+        $original = (string) ini_set('zend.exception_ignore_args', '0');
+        try {
+            new StoredCardChargeRequest(
+                reference: '2212202619524513441',
+                amount: 15700,
+                customer: new Customer('Comprador Teste'),
+                cardToken: 'a78297e6-5763-4bf5-86c9-ebf0f8c6a60e',
+                brand: 'Visa',
+                installments: 0,
+                securityCode: self::SECURITY_CODE
+            );
+            $this->fail('A cobrança sem parcela precisa ser recusada');
+        } catch (DomainException $e) {
+            $arguments = print_r($this->argumentsOfTheSdk($e), true);
+            $this->assertStringNotContainsString(self::SECURITY_CODE, $arguments);
+        } finally {
+            ini_set('zend.exception_ignore_args', $original);
+        }
     }
 
     /**

@@ -29,6 +29,7 @@ final class StoredCardChargeRequest
         public readonly string $cardToken,
         public readonly string $brand,
         public readonly int $installments = 1,
+        #[\SensitiveParameter]
         public readonly ?string $securityCode = null,
         public readonly ?string $softDescriptor = null,
         public readonly ?StoredCardRecurrence $recurrence = null
