@@ -28,10 +28,13 @@ final class StoredCardClient
      * o token perdido fica sem uso no cofre.
      *
      * @throws CieloApiException
-     * @throws DomainException cartão sem número ou resposta sem o token
+     * @throws DomainException cartão sem número, bandeira com outro nome ou resposta sem o token
      */
     public function storeCard(#[\SensitiveParameter] CreditCard $card, string $customerName): StoredCard
     {
+        if (strtolower($card->brand) === StoredCardChargeRequest::UNKNOWN_MASTERCARD_NAME) {
+            throw new DomainException('Na Cielo, a bandeira se chama Master');
+        }
         $token = $this->cardTokenClient->create($card, $customerName)->cardToken;
         if ($token === '') {
             throw new DomainException('A Cielo não devolveu o token do cartão');

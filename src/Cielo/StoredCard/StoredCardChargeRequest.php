@@ -11,7 +11,7 @@ final class StoredCardChargeRequest
 {
     private const VALID_REFERENCE = '/^[A-Za-z0-9]{1,20}\z/';
     private const MASTERCARD = 'master';
-    private const UNKNOWN_MASTERCARD_NAME = 'mastercard';
+    public const UNKNOWN_MASTERCARD_NAME = 'mastercard';
     private const INITIATED_BY_CUSTOMER = 'C1';
     private const INITIATED_BY_STORE = 'M1';
 
@@ -26,6 +26,7 @@ final class StoredCardChargeRequest
         public readonly string $reference,
         public readonly int $amount,
         public readonly Customer $customer,
+        #[\SensitiveParameter]
         public readonly string $cardToken,
         public readonly string $brand,
         public readonly int $installments = 1,

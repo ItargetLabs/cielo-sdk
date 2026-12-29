@@ -48,6 +48,21 @@ final class StoredCardClientTest extends SdkTestCase
         $this->assertSame('1111', $sdk->storeCard($this->card('4111 1111 1111 1111 '), 'Comprador')->lastFourDigits);
     }
 
+    public function testStoreCardRefusesTheBrandNameThatCieloCannotCharge(): void
+    {
+        $this->expectException(DomainException::class);
+
+        $this->sdk(new MockHandler([]))->storeCard(
+            new CreditCard(
+                holder: 'Cliente Teste',
+                expirationDate: '12/2030',
+                brand: 'Mastercard',
+                number: '5555555555555557'
+            ),
+            'Comprador Teste'
+        );
+    }
+
     public function testStoreCardFailsWhenCieloDoesNotReturnTheToken(): void
     {
         $sdk = $this->sdk(new MockHandler([$this->json([], 201)]));
