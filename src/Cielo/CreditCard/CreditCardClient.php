@@ -6,13 +6,25 @@ namespace CieloSdk\CreditCard;
 
 use CieloSdk\Capture\CaptureResponse;
 use CieloSdk\CieloBaseClient;
+use CieloSdk\StoredCard\StoredCardChargeRequest;
 use CieloSdk\Void\VoidResponse;
 use DomainException;
 
 final class CreditCardClient extends CieloBaseClient
 {
-    public function createPayment(CreditCardRequest $request): CreditCardResponse
+    public function createPayment(#[\SensitiveParameter] CreditCardRequest $request): CreditCardResponse
     {
+        $body = $this->requestTransactional('POST', '/1/sales', [
+            'json' => $request->toArray(),
+        ]);
+
+        return CreditCardResponse::fromApi($body);
+    }
+
+    public function createStoredCardPayment(
+        #[\SensitiveParameter]
+        StoredCardChargeRequest $request
+    ): CreditCardResponse {
         $body = $this->requestTransactional('POST', '/1/sales', [
             'json' => $request->toArray(),
         ]);

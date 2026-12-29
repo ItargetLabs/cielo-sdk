@@ -17,6 +17,10 @@ use CieloSdk\Notification\NotificationParser;
 use CieloSdk\Query\MerchantOrderQueryResponse;
 use CieloSdk\Query\QueryClient;
 use CieloSdk\Query\SaleResponse;
+use CieloSdk\StoredCard\StoredCard;
+use CieloSdk\StoredCard\StoredCardCharge;
+use CieloSdk\StoredCard\StoredCardChargeRequest;
+use CieloSdk\StoredCard\StoredCardClient;
 use CieloSdk\Void\VoidResponse;
 use DomainException;
 use GuzzleHttp\Client;
@@ -29,8 +33,10 @@ final class Cielo
     ) {
     }
 
-    public function createCreditCardPayment(CreditCardRequest $request): CreditCardResponse
-    {
+    public function createCreditCardPayment(
+        #[\SensitiveParameter]
+        CreditCardRequest $request
+    ): CreditCardResponse {
         return $this->creditCardClient()->createPayment($request);
     }
 
@@ -121,14 +127,35 @@ final class Cielo
         return $this->getSale($paymentId)->getStatus();
     }
 
-    public function zeroAuth(CreditCard $card, string $cardType = 'CreditCard'): ZeroAuthResponse
-    {
+    public function zeroAuth(
+        #[\SensitiveParameter]
+        CreditCard $card,
+        string $cardType = 'CreditCard'
+    ): ZeroAuthResponse {
         return $this->zeroAuthClient()->validate($card, $cardType);
     }
 
-    public function createCardToken(CreditCard $card, ?string $customerName = null): CardTokenResponse
-    {
+    public function createCardToken(
+        #[\SensitiveParameter]
+        CreditCard $card,
+        ?string $customerName = null
+    ): CardTokenResponse {
         return $this->cardTokenClient()->create($card, $customerName);
+    }
+
+    public function storeCard(#[\SensitiveParameter] CreditCard $card, string $customerName): StoredCard
+    {
+        return $this->storedCardClient()->storeCard($card, $customerName);
+    }
+
+    public function chargeStoredCard(#[\SensitiveParameter] StoredCardChargeRequest $request): StoredCardCharge
+    {
+        return $this->storedCardClient()->chargeStoredCard($request);
+    }
+
+    public function findChargeByReference(string $reference): ?StoredCardCharge
+    {
+        return $this->storedCardClient()->findChargeByReference($reference);
     }
 
     /**
@@ -182,5 +209,10 @@ final class Cielo
     private function cardTokenClient(): CardTokenClient
     {
         return new CardTokenClient($this->store, $this->httpClient);
+    }
+
+    private function storedCardClient(): StoredCardClient
+    {
+        return new StoredCardClient($this->cardTokenClient(), $this->creditCardClient(), $this->queryClient());
     }
 }

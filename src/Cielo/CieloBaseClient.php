@@ -8,6 +8,7 @@ use CieloSdk\Exception\CieloApiException;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\GuzzleException;
 use GuzzleHttp\Exception\RequestException;
+use GuzzleHttp\Exception\TransferException;
 
 class CieloBaseClient
 {
@@ -27,8 +28,12 @@ class CieloBaseClient
      * @param array<string, mixed> $options
      * @return array<string, mixed>
      */
-    protected function requestTransactional(string $method, string $path, array $options = []): array
-    {
+    protected function requestTransactional(
+        string $method,
+        string $path,
+        #[\SensitiveParameter]
+        array $options = []
+    ): array {
         return $this->request($method, $this->buildUrl($this->store->getEnvironment()->getApiUrl(), $path), $options);
     }
 
@@ -45,8 +50,12 @@ class CieloBaseClient
      * @param array<string, mixed> $options
      * @return array<string, mixed>
      */
-    private function request(string $method, string $url, array $options): array
-    {
+    private function request(
+        string $method,
+        string $url,
+        #[\SensitiveParameter]
+        array $options
+    ): array {
         $headers = $this->defaultHeaders();
         $existing = $options['headers'] ?? [];
         if (is_array($existing)) {
@@ -63,8 +72,23 @@ class CieloBaseClient
         } catch (RequestException $exception) {
             throw $this->toApiException($exception);
         } catch (GuzzleException $exception) {
-            throw new CieloApiException($exception->getMessage(), (int) $exception->getCode(), [], null, $exception);
+            throw new CieloApiException(
+                $exception->getMessage(),
+                (int) $exception->getCode(),
+                [],
+                null,
+                $this->causeWithoutRequest($exception)
+            );
         }
+    }
+
+    /**
+     * A exceção original leva a requisição, com cartão, CVV e MerchantKey. O tipo é mantido porque quem usa o SDK
+     * classifica o erro pela causa.
+     */
+    private function causeWithoutRequest(#[\SensitiveParameter] GuzzleException $exception): TransferException
+    {
+        return new TransferException($exception->getMessage(), (int) $exception->getCode());
     }
 
     /**
@@ -92,11 +116,12 @@ class CieloBaseClient
         return rtrim($baseUrl, '/') . '/' . ltrim($path, '/');
     }
 
-    private function toApiException(RequestException $exception): CieloApiException
+    private function toApiException(#[\SensitiveParameter] RequestException $exception): CieloApiException
     {
+        $cause = $this->causeWithoutRequest($exception);
         $response = $exception->getResponse();
         if ($response === null) {
-            return new CieloApiException($exception->getMessage(), (int) $exception->getCode(), [], null, $exception);
+            return new CieloApiException($cause->getMessage(), $cause->getCode(), [], null, $cause);
         }
 
         $statusCode = $response->getStatusCode();
@@ -108,7 +133,7 @@ class CieloBaseClient
         /** @var array<string, mixed>|list<mixed>|null $body */
         $body = is_array($decoded) ? $decoded : null;
 
-        return new CieloApiException($message, $statusCode, $errors, $body, $exception);
+        return new CieloApiException($message, $statusCode, $errors, $body, $cause);
     }
 
     /**

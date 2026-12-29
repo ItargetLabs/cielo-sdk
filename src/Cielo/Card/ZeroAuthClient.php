@@ -10,8 +10,11 @@ use DomainException;
 
 final class ZeroAuthClient extends CieloBaseClient
 {
-    public function validate(CreditCard $card, string $cardType = 'CreditCard'): ZeroAuthResponse
-    {
+    public function validate(
+        #[\SensitiveParameter]
+        CreditCard $card,
+        string $cardType = 'CreditCard'
+    ): ZeroAuthResponse {
         $payload = [
             'CardType' => $cardType,
             'Holder' => $card->holder,

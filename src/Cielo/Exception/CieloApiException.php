@@ -9,6 +9,11 @@ use Throwable;
 
 final class CieloApiException extends RuntimeException
 {
+    /** Códigos que a Cielo documenta como requisição não processada. Fora da lista, o resultado é desconhecido. */
+    private const REFUSED = [400, 401, 403, 404, 405];
+
+    private const DUPLICATED_REFERENCE = '302';
+
     /**
      * @param array<int, array<string, mixed>> $errors
      * @param array<string, mixed>|list<mixed>|null $body
@@ -21,6 +26,27 @@ final class CieloApiException extends RuntimeException
         ?Throwable $previous = null
     ) {
         parent::__construct($message, $code, $previous);
+    }
+
+    /**
+     * A Cielo respondeu que não aceitou a requisição, então nada foi processado.
+     */
+    public function wasRefusedByApi(): bool
+    {
+        return in_array($this->getCode(), self::REFUSED, true);
+    }
+
+    /**
+     * O MerchantOrderId já foi usado: pode existir uma cobrança com ele, então isto não é uma recusa.
+     */
+    public function hasDuplicatedReference(): bool
+    {
+        return in_array(self::DUPLICATED_REFERENCE, array_map('strval', array_column($this->errors, 'Code')), true);
+    }
+
+    public function isNotFound(): bool
+    {
+        return $this->getCode() === 404;
     }
 
     /**
